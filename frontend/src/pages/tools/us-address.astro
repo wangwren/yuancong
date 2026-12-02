@@ -1,0 +1,286 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SkyBand from '../../components/SkyBand.astro';
+import SiteNav from '../../components/SiteNav.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { US_TAX_FREE_ADDRESSES, US_TAX_FREE_STATES } from '../../data/us-tax-free-addresses';
+import '../../styles/paper.css';
+
+const first = US_TAX_FREE_ADDRESSES[0];
+---
+
+<BaseLayout
+  title="美国免税州地址 — yuancong.ai"
+  description="5 个美国免税州（俄勒冈、特拉华、蒙大拿、新罕布什尔、阿拉斯加）真实公开酒店地址，按州筛选、换一条和单字段一键复制。"
+>
+  <SkyBand height="15rem" />
+  <div class="page">
+    <SiteNav />
+    <main class="paper tool-paper">
+      <a class="back" href="/tools/">← 返回 Tools</a>
+      <header class="tool-head">
+        <h1>美国免税州地址</h1>
+        <p class="sub">
+          收录 5 个美国免税州共 {US_TAX_FREE_ADDRESSES.length} 组真实公开酒店地址，字段按苹果官网账单地址顺序列出，点右侧按钮即可复制。
+        </p>
+      </header>
+
+      <div class="statebar" role="group" aria-label="按免税州筛选">
+        {US_TAX_FREE_STATES.map((s, i) => (
+          <button type="button" class={`pill${i === 0 ? ' on' : ''}`} data-state={s.code}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-actions">
+          <button type="button" class="pill primary" id="next-btn">换一条地址</button>
+          <button type="button" class="pill" id="copy-all-btn">复制全部字段</button>
+        </div>
+        <p class="meta" id="addr-meta">
+          1 / {US_TAX_FREE_ADDRESSES.length} · {first.hotel} · {first.taxNote}
+        </p>
+      </div>
+
+      <dl class="fields" id="addr-fields">
+        <div class="field-row">
+          <dt>Country/Region<span>国家或地区</span></dt>
+          <dd>
+            <code data-field="country">United States</code>
+            <button type="button" class="copy-btn" data-copy="country">复制</button>
+          </dd>
+        </div>
+        <div class="field-row">
+          <dt>Street Address<span>街道地址</span></dt>
+          <dd>
+            <code data-field="street">{first.street}</code>
+            <button type="button" class="copy-btn" data-copy="street">复制</button>
+          </dd>
+        </div>
+        <div class="field-row">
+          <dt>City<span>城市</span></dt>
+          <dd>
+            <code data-field="city">{first.city}</code>
+            <button type="button" class="copy-btn" data-copy="city">复制</button>
+          </dd>
+        </div>
+        <div class="field-row">
+          <dt>State<span>州</span></dt>
+          <dd>
+            <code data-field="state">{first.stateName} ({first.stateCode})</code>
+            <button type="button" class="copy-btn" data-copy="state">复制</button>
+          </dd>
+        </div>
+        <div class="field-row">
+          <dt>Zip Code<span>邮编</span></dt>
+          <dd>
+            <code data-field="zip">{first.zip}</code>
+            <button type="button" class="copy-btn" data-copy="zip">复制</button>
+          </dd>
+        </div>
+        <div class="field-row">
+          <dt>Phone Number<span>10 位美国电话</span></dt>
+          <dd>
+            <code data-field="phone">{first.phone}</code>
+            <button type="button" class="copy-btn" data-copy="phone">复制</button>
+          </dd>
+        </div>
+      </dl>
+
+      <aside class="note">
+        <p><strong>使用提醒：</strong>同一张信用卡买美区礼品卡时，选好一个地址后建议长期固定使用，不要每次下单都换新州；换新卡或注册新美区账号时再切一条即可。</p>
+        <p>配套购买步骤见文章：<a href="/blog/us-apple-gift-card-guide/">国内 Visa 卡购买苹果美区礼品卡</a>。</p>
+      </aside>
+    </main>
+    <SiteFooter />
+  </div>
+</BaseLayout>
+
+<script is:inline id="addr-data" type="application/json" set:html={JSON.stringify(US_TAX_FREE_ADDRESSES)} />
+
+<script>
+  interface Addr {
+    stateCode: string;
+    stateName: string;
+    stateZh: string;
+    taxNote: string;
+    hotel: string;
+    street: string;
+    city: string;
+    zip: string;
+    phone: string;
+  }
+
+  const all: Addr[] = JSON.parse(document.getElementById('addr-data')!.textContent!);
+  const stateBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.statebar .pill'));
+  const nextBtn = document.getElementById('next-btn') as HTMLButtonElement;
+  const copyAllBtn = document.getElementById('copy-all-btn') as HTMLButtonElement;
+  const metaEl = document.getElementById('addr-meta')!;
+  const fieldEls = new Map<string, HTMLElement>();
+  document.querySelectorAll<HTMLElement>('[data-field]').forEach((el) => {
+    fieldEls.set(el.dataset.field!, el);
+  });
+
+  let list: Addr[] = all;
+  let idx = 0;
+
+  function current(): Addr {
+    return list[idx] || all[0];
+  }
+
+  function render() {
+    const a = current();
+    fieldEls.get('street')!.textContent = a.street;
+    fieldEls.get('city')!.textContent = a.city;
+    fieldEls.get('state')!.textContent = `${a.stateName} (${a.stateCode})`;
+    fieldEls.get('zip')!.textContent = a.zip;
+    fieldEls.get('phone')!.textContent = a.phone;
+    metaEl.textContent = `${idx + 1} / ${list.length} · ${a.hotel} · ${a.taxNote}`;
+  }
+
+  function pickState(code: string) {
+    list = code === 'ALL' ? all : all.filter((a) => a.stateCode === code);
+    idx = 0;
+    stateBtns.forEach((b) => b.classList.toggle('on', b.dataset.state === code));
+    render();
+  }
+
+  stateBtns.forEach((b) => b.addEventListener('click', () => pickState(b.dataset.state!)));
+
+  nextBtn.addEventListener('click', () => {
+    idx = (idx + 1) % list.length;
+    render();
+  });
+
+  async function writeClipboard(text: string, btn: HTMLButtonElement, idleText: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = '已复制';
+      btn.classList.add('copied');
+      window.setTimeout(() => {
+        btn.textContent = idleText;
+        btn.classList.remove('copied');
+      }, 1400);
+    } catch {
+      btn.textContent = '复制失败';
+      window.setTimeout(() => {
+        btn.textContent = idleText;
+      }, 1400);
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.copy-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.copy!;
+      const a = current();
+      const map: Record<string, string> = {
+        country: 'United States',
+        street: a.street,
+        city: a.city,
+        state: a.stateCode,
+        zip: a.zip,
+        phone: a.phone,
+      };
+      writeClipboard(map[key] ?? '', btn, '复制');
+    });
+  });
+
+  copyAllBtn.addEventListener('click', () => {
+    const a = current();
+    const text = [
+      `Country/Region: United States`,
+      `Street Address: ${a.street}`,
+      `City: ${a.city}`,
+      `State: ${a.stateCode} (${a.stateName})`,
+      `Zip Code: ${a.zip}`,
+      `Phone Number: ${a.phone}`,
+    ].join('\n');
+    writeClipboard(text, copyAllBtn, '复制全部字段');
+  });
+</script>
+
+<style>
+  :global(body) { background: var(--a-page); }
+  .tool-paper { margin: .6rem auto 2.2rem; }
+  .back {
+    display: inline-block; font-size: .88rem; font-weight: 600;
+    color: var(--a-muted); text-decoration: none; margin-bottom: 1rem;
+    transition: color .2s;
+  }
+  .back:hover { color: var(--a-primary); }
+  .tool-head { margin-bottom: 1.5rem; }
+  .tool-head h1 { margin: 0; font-size: clamp(1.55rem, 3.8vw, 2.05rem); line-height: 1.25; }
+  .sub { margin: .55rem 0 0; color: var(--a-muted); font-size: .94rem; line-height: 1.65; }
+  .statebar { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.35rem; }
+  .pill {
+    font: inherit; font-size: .85rem; font-weight: 700;
+    color: var(--a-ink); background: var(--a-bg);
+    border: 3px solid var(--a-ink); border-radius: 999px;
+    padding: .32em .95em; box-shadow: 0 3px 0 var(--a-ink); cursor: pointer;
+    transition: transform .15s cubic-bezier(.2,.7,.3,1.4), box-shadow .15s ease,
+                background-color .2s, color .2s;
+  }
+  .pill:hover { transform: translateY(-2px); box-shadow: 0 5px 0 var(--a-ink); }
+  .pill.on, .pill.copied {
+    background: var(--a-primary); color: var(--a-bg);
+    transform: translateY(1px); box-shadow: 0 2px 0 var(--a-ink);
+  }
+  .pill.primary { background: var(--a-primary); color: var(--a-bg); }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .8rem 1.2rem; padding: 1rem 0;
+    border-top: 2px dashed var(--a-line); border-bottom: 2px dashed var(--a-line);
+    margin-bottom: 1.35rem;
+  }
+  .toolbar-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+  .meta { margin: 0; font-size: .84rem; color: var(--a-muted); font-variant-numeric: tabular-nums; }
+  .fields { margin: 0; display: grid; gap: .8rem; }
+  .field-row {
+    display: flex; align-items: center; justify-content: space-between; gap: .9rem;
+    padding: .82rem 1rem; background: var(--a-bg);
+    border: 2px solid var(--a-ink); border-radius: .85rem;
+    box-shadow: 0 3px 0 var(--a-ink);
+  }
+  .field-row dt {
+    font-size: .86rem; font-weight: 700; color: var(--a-ink);
+    display: flex; flex-direction: column; gap: .12rem; flex-shrink: 0;
+  }
+  .field-row dt span { font-size: .76rem; font-weight: 500; color: var(--a-muted); }
+  .field-row dd {
+    margin: 0; display: flex; align-items: center; gap: .7rem;
+    min-width: 0; flex-wrap: wrap; justify-content: flex-end;
+  }
+  .field-row code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .95rem; font-weight: 600; color: var(--a-ink);
+    background: var(--a-hover-wash); padding: .24em .6em; border-radius: .45rem;
+    word-break: break-word;
+  }
+  .copy-btn {
+    font: inherit; font-size: .78rem; font-weight: 700; flex-shrink: 0;
+    color: var(--a-ink); background: var(--a-bg);
+    border: 2px solid var(--a-ink); border-radius: 999px;
+    padding: .25em .78em; cursor: pointer;
+    transition: transform .15s cubic-bezier(.2,.7,.3,1.4), background-color .2s, color .2s;
+  }
+  .copy-btn:hover { background: var(--a-hover-wash); transform: translateY(-1px); }
+  .copy-btn.copied { background: var(--a-primary); color: var(--a-bg); border-color: var(--a-primary); }
+  .note {
+    margin-top: 1.6rem; padding: .95rem 1.15rem;
+    background: var(--a-hover-wash); border-left: 4px solid var(--a-secondary);
+    border-radius: 0 .7rem .7rem 0; font-size: .88rem; line-height: 1.65;
+  }
+  .note p { margin: 0; }
+  .note p + p { margin-top: .45rem; }
+  .note a { color: var(--a-primary); font-weight: 600; text-decoration: none; }
+  .note a:hover { color: var(--a-secondary); }
+  @media (max-width: 600px) {
+    .field-row { flex-direction: column; align-items: stretch; gap: .55rem; }
+    .field-row dd { justify-content: space-between; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pill, .copy-btn { transition: none; }
+    .pill:hover, .copy-btn:hover { transform: none; }
+  }
+</style>

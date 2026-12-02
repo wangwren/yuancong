@@ -2,8 +2,11 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BlogList from '../../components/BlogList.astro';
+import { seriesOf } from '../../lib/series';
 
+// /blog/（文章）只展示根目录文章，不混入系列子目录，与各系列 / Guide 构成平行互斥分类
 const posts = (await getCollection('blog'))
+  .filter((p) => seriesOf(p) === null)
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 ---
 

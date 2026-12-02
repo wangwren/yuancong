@@ -38,7 +38,8 @@ const readMinutes = readingMinutes(post.body ?? '');
 ---
 
 <ArticleLayout title={`${post.data.title} — yuancong.ai`} description={post.data.description}
-               backHref="/blog/" backLabel="全部文章" headings={headings}>
+               backHref={series ? `/blog/${encodeURIComponent(series)}/` : '/blog/'}
+               backLabel={series ?? '文章'} headings={headings}>
   <header class="post-head" slot="head">
     <h1>{post.data.title}</h1>
     <p class="meta">

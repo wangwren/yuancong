@@ -13,6 +13,17 @@ CONTENT = os.path.join(ROOT, 'src', 'content', 'blog')
 def md_files(sub=''):
     base = os.path.join(CONTENT, sub) if sub else CONTENT
     return [os.path.join(dp, f) for dp, _, fs in os.walk(base) for f in fs if f.endswith('.md')]
+def root_md_files():
+    # 根目录零散文章（不属于任何系列子目录），对应 /blog/「文章」分类
+    return [os.path.join(CONTENT, f) for f in os.listdir(CONTENT)
+            if f.endswith('.md') and os.path.isfile(os.path.join(CONTENT, f))]
+def unique_tags(files):
+    ts = set()
+    for f in files:
+        m = re.search(r'^tags:\s*\[(.*?)\]', open(f, encoding='utf-8').read(), re.M)
+        if m:
+            ts.update(t.strip() for t in m.group(1).split(',') if t.strip())
+    return ts
 def tag_count(tag, sub=''):
     # 只认单行不带引号的内联数组（tags: [A, B]）——与现有全部文章的写法一致；
     # 多行 YAML 列表或带引号写法会少算导致测试红（假失败可排查，非静默通过）
@@ -31,10 +42,10 @@ def read_minutes(path):
     cjk = len(re.findall(r'[一-鿿]', body))
     latin = len(re.findall(r'[a-zA-Z0-9]+', body))
     return max(1, int(cjk / 350 + latin / 200 + 0.5))
-def new_count(days=30):
+def new_count(days=30, files=None):
     # 与 PostRow 同口径：pubDate（UTC 零点）距今 ≤ days 天；动态推导，不写死
     n = 0
-    for f in md_files():
+    for f in (md_files() if files is None else files):
         m = re.search(r'^pubDate:\s*(\S+)', open(f, encoding='utf-8').read(), re.M)
         if m:
             ts = calendar.timegm(time.strptime(m.group(1), '%Y-%m-%d'))
@@ -51,6 +62,7 @@ def guide_chapter_count(tool):
     slugs = {f[:-3] for f in guide_files(tool)}
     return sum(1 for c in meta if slugs & set(c['slugs']))
 N_ALL = len(md_files())
+N_ROOT = len(root_md_files())
 N_INTERVIEW = len(md_files('面试小题'))
 MANUAL = os.path.join(ROOT, 'src', 'content', 'manual')
 def manual_slugs():
@@ -98,8 +110,9 @@ try:
         assert pg.locator('#typing').text_content() == 'Welcome to my blog', \
             'Hero 标题应为 Welcome to my blog'
         assert '小从' in pg.locator('.hero p.intro').inner_text(), 'Hero 副标题应含「小从」'
-        assert pg.locator('.nav-soon').count() == 2, 'SOON 只剩 Tools/About'
+        assert pg.locator('.nav-soon').count() == 1, 'SOON 只剩 About'
         assert pg.locator('nav a.nav-link[href="/blog/"]').count() == 1, '导航 Blog 应可点'
+        assert pg.locator('nav a.nav-link[href="/tools/"]').count() == 1, '导航 Tools 应可点'
         assert pg.locator('nav a.action[href="/rss.xml"]').count() == 1, '导航应有 RSS 入口'
         assert pg.locator('.post').count() >= 3, '文章卡片应至少 3 张'
         assert pg.locator('a.post[href^="/blog/"]').count() == 4, '主页 4 张卡片应为博客链接'
@@ -211,6 +224,8 @@ try:
             assert f'https://yuancong.ai/blog/{slug}/' in locs, f'自有博客 {slug} 漏在 sitemap 外'
         assert 'https://yuancong.ai/' in locs and 'https://yuancong.ai/blog/' in locs, \
             'sitemap 应含主页与博客列表页'
+        assert 'https://yuancong.ai/tools/' in locs and 'https://yuancong.ai/tools/us-address/' in locs, \
+            'sitemap 应含 Tools 列表页与美国免税州地址工具页'
         # 手册页同理：它们带 noindex，一边说别收录一边提交进 sitemap 是自相矛盾
         n_manual = len([u for u in locs if '/manual/' in u])
         assert n_manual == 0, f'手册页不应进 sitemap（与其 noindex 冲突），实际 {n_manual} 个'
@@ -419,45 +434,44 @@ try:
         sky_h = pg.locator('.skyband').evaluate('e => e.getBoundingClientRect().height')
         assert sky_h == 240, f'列表页天空带应 15rem，实际 {sky_h}'
         assert pg.locator('footer .mini').count() == 1, '列表页应有页脚'
-        assert pg.locator('.posts .stat').count() == N_ALL, '每行应有阅读时长'
+        assert pg.locator('.posts .stat').count() == N_ROOT, '每行应有阅读时长'
         t0 = pg.locator('.posts time').first.inner_text()
         assert re.fullmatch(r'\d{4}-\d{2}-\d{2}', t0), f'列表日期应精确到天，实际 {t0}'
-        n_new = new_count()
-        assert pg.locator('.posts .new').count() == n_new, f'NEW 徽章应 {n_new} 枚（30 天内文章数）'
+        n_new_root = new_count(files=root_md_files())
+        assert pg.locator('.posts .new').count() == n_new_root, f'NEW 徽章应 {n_new_root} 枚（30 天内文章数）'
         xs = pg.locator('a.post').evaluate_all('els => els.map(e => e.getBoundingClientRect().x)')
         assert len(set(xs)) == 1, f'列表应单列（行左缘全对齐），实际 x 集合 {sorted(set(xs))}'
-        assert pg.locator('a.post').count() == N_ALL, f'列表页应有 {N_ALL} 篇'
-        pg.locator('.tagbar .pill[data-tag="场景题"]').click()
-        n_scene = tag_count('场景题')
-        assert pg.locator('a.post:not(.hide)').count() == n_scene, f'场景题筛选应剩 {n_scene} 篇'
-        assert '场景题' in urllib.parse.unquote(pg.url), '筛选应同步到 hash'
-        pg.locator('.tagbar .pill[data-tag="全部"]').click()
-        assert pg.locator('a.post:not(.hide)').count() == N_ALL, '取消筛选应恢复全量'
-        # 用新页面验证「直达」：若复用 pg，浏览器把仅 hash 不同的 goto 当同文档导航
-        # （不重新执行脚本），并非真实直达场景，会误报
-        pgH = browser.new_page()
-        pgH.goto(URL + 'blog/#Java')
-        n_java = tag_count('Java')
-        assert pgH.locator('a.post:not(.hide)').count() == n_java, f'hash 直达 Java 应只显 {n_java} 篇'
-        pgH.close()
+        assert pg.locator('a.post').count() == N_ROOT, f'「文章」列表页应有 {N_ROOT} 篇根目录文章'
+        expect_root_tagbar = 1 if len(unique_tags(root_md_files())) > 1 else 0
+        assert pg.locator('.tagbar').count() == expect_root_tagbar, '单标签栏目应隐藏标签筛选栏'
         # 卡片点进详情
-        pg.goto(URL + 'blog/')
         pg.locator('a.post').first.click()
         pg.wait_for_url('**/blog/**')
         assert pg.locator('.post-head h1').count() == 1, '卡片应能点进详情页'
 
-        # --- P2 博客：系列（物理目录 = 系列，目录名即显示名，中文路径正常转码） ---
+        # --- P2 博客：分类（顶排平行互斥：文章 + 物理目录系列）与系列内标签筛选 ---
         pg.goto(URL + 'blog/')
         bar = pg.locator('.series-bar a')
-        assert bar.count() >= 2, '列表页应有系列导航（全部文章 + 至少一个系列）'
-        assert bar.first.inner_text() == '全部文章'
-        assert pg.locator('.series-bar a[aria-current="page"]').inner_text() == '全部文章'
-        pg.goto(URL + 'blog/' + urllib.parse.quote('面试小题') + '/')
+        assert bar.count() >= 2, '列表页应有分类导航（文章 + 至少一个系列）'
+        assert bar.first.inner_text() == '文章'
+        assert pg.locator('.series-bar a[aria-current="page"]').inner_text() == '文章'
+        interview_url = URL + 'blog/' + urllib.parse.quote('面试小题') + '/'
+        pg.goto(interview_url)
         assert pg.locator('a.post').count() == N_INTERVIEW, f'面试小题系列页应 {N_INTERVIEW} 篇'
         assert pg.locator('.series-bar a[aria-current="page"]').inner_text() == '面试小题'
         pg.locator('.tagbar .pill[data-tag="场景题"]').click()
         n_scene_s = tag_count('场景题', '面试小题')
         assert pg.locator('a.post:not(.hide)').count() == n_scene_s, '系列页内标签筛选应照常工作'
+        assert '场景题' in urllib.parse.unquote(pg.url), '筛选应同步到 hash'
+        pg.locator('.tagbar .pill[data-tag="全部"]').click()
+        assert pg.locator('a.post:not(.hide)').count() == N_INTERVIEW, '取消筛选应恢复全量'
+        # 用新页面验证「直达」：若复用 pg，浏览器把仅 hash 不同的 goto 当同文档导航
+        # （不重新执行脚本），并非真实直达场景，会误报
+        pgH = browser.new_page()
+        pgH.goto(interview_url + '#Java')
+        n_java = tag_count('Java', '面试小题')
+        assert pgH.locator('a.post:not(.hide)').count() == n_java, f'hash 直达 Java 应只显 {n_java} 篇'
+        pgH.close()
         pg.goto(URL + 'blog/mysql-index/')
         assert pg.locator('.series li').count() == N_INTERVIEW, f'详情页系列卡应列全同系列 {N_INTERVIEW} 篇'
         assert pg.locator('.series [aria-current="page"]').inner_text().strip() == 'MySQL 索引相关', \
@@ -531,7 +545,7 @@ try:
                 '当前篇应高亮且在展开章内'
         # canonical 硬边界：博客与主页永不带 canonical（小从明确要求，防误伤自有内容）
         # 同一批代表性路径顺带钉 Web Analytics beacon：全站在位、且恰好一个
-        for path in ('', 'blog/', 'blog/mysql-interview-notes/', 'blog/claude-code/', 'blog/codex/'):
+        for path in ('', 'blog/', 'blog/mysql-interview-notes/', 'blog/claude-code/', 'blog/codex/', 'tools/', 'tools/us-address/'):
             pg.goto(URL + path)
             n = pg.locator('head link[rel="canonical"]').count()
             assert n == 0, f'/{path} 不应有 canonical，实际 {n} 个'
@@ -587,8 +601,28 @@ try:
             assert pg.request.get(srcs[0]).status == 200, f'{slug} 首张截图应可达'
             box = pg.locator('.prose img').first.bounding_box()
             assert box and round(box['width']) <= 320, f'{slug} 截图应限在 20rem 内'
+        # --- P3：小工具板块（/tools/ 与 /tools/us-address/）---
+        pg.goto(URL + 'tools/')
+        assert pg.locator('nav a.nav-link[href="/tools/"][aria-current="page"]').count() == 1
+        assert pg.locator('.tools-head h1').inner_text() == 'Tools'
+        sky_h = pg.locator('.skyband').evaluate('e => e.getBoundingClientRect().height')
+        assert round(sky_h) == 240, f'/tools/ 天空带应 240px（15rem），实际 {sky_h}'
+        assert pg.locator('footer .mini').count() == 1, '/tools/ 应有页脚'
+        assert pg.locator('a.tool-card[href="/tools/us-address/"]').count() == 1
+        pg.locator('a.tool-card[href="/tools/us-address/"]').click()
+        pg.wait_for_url('**/tools/us-address/')
+        assert pg.locator('.tool-head h1').inner_text() == '美国免税州地址'
+        sky_h2 = pg.locator('.skyband').evaluate('e => e.getBoundingClientRect().height')
+        assert round(sky_h2) == 240, f'/tools/us-address/ 天空带应 240px（15rem），实际 {sky_h2}'
+        assert pg.locator('footer .mini').count() == 1, '/tools/us-address/ 应有页脚'
+        first_street = pg.locator('[data-field="street"]').inner_text()
+        pg.locator('#next-btn').click()
+        assert pg.locator('[data-field="street"]').inner_text() != first_street, '点击换一条应切换地址'
+        pg.locator('.statebar .pill[data-state="DE"]').click()
+        assert 'Delaware (DE)' in pg.locator('[data-field="state"]').inner_text(), '切到特拉华州应显示 DE'
+
         # 站内零入口：手册只发直链，不该从任何公开页面被翻到
-        for path in ('', 'blog/'):
+        for path in ('', 'blog/', 'tools/', 'tools/us-address/'):
             pg.goto(URL + path)
             assert pg.locator('a[href*="/manual/"]').count() == 0, f'/{path} 不该有手册入口'
 

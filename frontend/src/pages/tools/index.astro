@@ -1,0 +1,83 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SkyBand from '../../components/SkyBand.astro';
+import SiteNav from '../../components/SiteNav.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import '../../styles/paper.css';
+
+const tools = [
+  {
+    href: '/tools/us-address/',
+    title: '美国免税州地址',
+    desc: '5 个美国免税州、16 组真实公开酒店地址，按州筛选、换一条和单字段一键复制，买美区礼品卡或注册美区账号时直接照填。',
+    tags: ['纯前端', 'Apple 美区'],
+  },
+];
+---
+
+<BaseLayout title="Tools — yuancong.ai" description="小从做的一些纯前端实用小工具，无需登录，打开即用。">
+  <SkyBand height="15rem" />
+  <div class="page">
+    <SiteNav />
+    <main class="paper tools-paper">
+      <header class="tools-head">
+        <h1>Tools</h1>
+        <p class="sub">顺手做的纯前端小工具，不联网、不存数据，打开就能用。</p>
+      </header>
+      <div class="tool-grid">
+        {tools.map((t) => (
+          <a class="tool-card" href={t.href}>
+            <div class="tool-tags">
+              {t.tags.map((tag) => <span class="chip">{tag}</span>)}
+            </div>
+            <h2>{t.title}</h2>
+            <p>{t.desc}</p>
+            <span class="go">打开工具 →</span>
+          </a>
+        ))}
+      </div>
+    </main>
+    <SiteFooter />
+  </div>
+</BaseLayout>
+
+<style>
+  :global(body) { background: var(--a-page); }
+  .tools-paper { margin: .6rem auto 2.2rem; }
+  .tools-head { margin: 0 0 1.8rem; }
+  .tools-head h1 {
+    margin: 0; font-size: clamp(1.7rem, 4vw, 2.3rem);
+    font-family: "Baloo 2", "PingFang SC", sans-serif;
+  }
+  .sub { margin: .45rem 0 0; color: var(--a-muted); font-size: .95rem; }
+  .tool-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.35rem;
+  }
+  .tool-card {
+    display: flex; flex-direction: column; gap: .65rem;
+    padding: 1.3rem 1.35rem; text-decoration: none; color: var(--a-ink);
+    background: var(--a-bg); border: 3px solid var(--a-ink); border-radius: 1.1rem;
+    box-shadow: 0 4px 0 var(--a-ink);
+    transition: transform .18s cubic-bezier(.2,.7,.3,1.4), box-shadow .18s ease,
+                border-color .35s cubic-bezier(.41,.1,.13,1), background-color .35s cubic-bezier(.41,.1,.13,1);
+  }
+  .tool-card:hover { transform: translateY(-4px) rotate(-.6deg); box-shadow: 0 8px 0 var(--a-ink); }
+  .tool-card:hover h2, .tool-card:hover .go { color: var(--a-primary); }
+  .tool-tags { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .chip {
+    font-size: .68rem; font-weight: 700; letter-spacing: .04em;
+    background: var(--a-chip); color: var(--a-chip-ink);
+    border-radius: 999px; padding: .16em .65em;
+  }
+  .tool-card h2 { margin: .1rem 0 0; font-size: 1.18rem; transition: color .2s; }
+  .tool-card p { margin: 0; font-size: .9rem; line-height: 1.6; color: var(--a-muted); }
+  .go { margin-top: auto; padding-top: .3rem; font-size: .86rem; font-weight: 700; color: var(--a-ink); transition: color .2s; }
+  @media (max-width: 680px) {
+    .tool-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tool-card { transition: none; }
+    .tool-card:hover { transform: none; }
+  }
+</style>

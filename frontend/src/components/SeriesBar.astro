@@ -1,6 +1,6 @@
 ---
-// 系列导航条：blog 集合系列（目录即系列）+ Guide 镜像两个固定 tab。
-// blog 列表页与 guide 列表页共用；active = 当前系列/工具 key，null 表示「全部文章」。
+// 分类导航条：根目录「文章」+ blog 集合系列（目录即系列）+ Guide 镜像两个固定 tab，各栏目平行互斥。
+// blog 列表页与 guide 列表页共用；active = 当前系列/工具 key，null 表示根目录「文章」。
 import { getCollection } from 'astro:content';
 import { seriesOf } from '../lib/series';
 import { GUIDE_TOOLS } from '../lib/guide';
@@ -14,8 +14,8 @@ const navSeries = [...new Set(all.map(seriesOf).filter((s): s is string => s !==
   .sort((a, b) => a.localeCompare(b, 'zh-CN'));
 ---
 
-<nav class="series-bar" aria-label="按系列浏览">
-  <a href="/blog/" aria-current={active === null ? 'page' : undefined}>全部文章</a>
+<nav class="series-bar" aria-label="按分类浏览">
+  <a href="/blog/" aria-current={active === null ? 'page' : undefined}>文章</a>
   {navSeries.map((s) => (
     <a href={`/blog/${encodeURIComponent(s)}/`} aria-current={active === s ? 'page' : undefined}>{s}</a>
   ))}

@@ -1,13 +1,14 @@
 ---
-// 三段式导航：字标 / 链接组 / 动作区。Blog 已上线；Tools/About 挂 SOON；RSS 入口在动作区。
+// 三段式导航：字标 / 链接组 / 动作区。Blog 与 Tools 已上线；About 挂 SOON；RSS 入口在动作区。
 const onBlog = Astro.url.pathname.startsWith('/blog');
+const onTools = Astro.url.pathname.startsWith('/tools');
 ---
 
 <nav>
   <a class="wordmark" href="/">yuancong<span class="tld">.ai</span></a>
   <div class="links">
     <a class="nav-link" href="/blog/" aria-current={onBlog ? 'page' : undefined}>Blog</a>
-    <span class="nav-soon">Tools<span class="soon">SOON</span></span>
+    <a class="nav-link" href="/tools/" aria-current={onTools ? 'page' : undefined}>Tools</a>
     <span class="nav-soon">About<span class="soon">SOON</span></span>
   </div>
   <div class="actions">
